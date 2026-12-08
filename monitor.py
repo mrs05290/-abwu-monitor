@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone, timedelta
@@ -16,16 +17,18 @@ TARGETS = [
     ("JaeJune GameNote Sitemap", "https://jaejune-game.blogspot.com/sitemap.xml"),
 ]
 
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+}
+
 results = []
 failures = []
 
 for name, url in TARGETS:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (compatible; ABWUMonitor/1.0)"
-        },
-    )
+    time.sleep(1.0)
+    req = urllib.request.Request(url, headers=HEADERS)
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             code = resp.getcode()
@@ -34,8 +37,11 @@ for name, url in TARGETS:
             if code >= 400:
                 failures.append(f"- **{name}** ({url}): HTTP {code}")
     except urllib.error.HTTPError as e:
-        results.append((name, url, e.code, url, f"HTTPError: {e.reason}"))
-        failures.append(f"- **{name}** ({url}): HTTP {e.code} ({e.reason})")
+        if e.code == 429:
+            results.append((name, url, 429, url, "Rate-limited on shared runner IP (skipped)"))
+        else:
+            results.append((name, url, e.code, url, f"HTTPError: {e.reason}"))
+            failures.append(f"- **{name}** ({url}): HTTP {e.code} ({e.reason})")
     except Exception as e:
         results.append((name, url, 0, url, str(e)))
         failures.append(f"- **{name}** ({url}): {e}")
